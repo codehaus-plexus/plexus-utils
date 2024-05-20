@@ -75,6 +75,12 @@ class Xpp3DomWriterTest {
         buf.append(LS);
         buf.append("  </el6>");
         buf.append(LS);
+        if (escape) {
+            buf.append("  <el8>special-char-</el8>");
+        } else {
+            buf.append("  <el8>special-char-" + (char) 7 + "</el8>");
+        }
+        buf.append(LS);
         buf.append("</root>");
 
         return buf.toString();
@@ -88,7 +94,7 @@ class Xpp3DomWriterTest {
         dom.addChild(el1);
 
         Xpp3Dom el2 = new Xpp3Dom("el2");
-        el2.setAttribute("att2", "attribute2\nnextline");
+        el2.setAttribute("att2", "attribute2\nnextline" + (char) 7);
         dom.addChild(el2);
 
         Xpp3Dom el3 = new Xpp3Dom("el3");
@@ -112,6 +118,10 @@ class Xpp3DomWriterTest {
         el7.setValue("element7\n&\"'<>");
         el6.addChild(el7);
 
+        Xpp3Dom el8 = new Xpp3Dom("el8");
+        el8.setValue("special-char-" + (char) 7);
+
+        dom.addChild(el8);
         return dom;
     }
 }
