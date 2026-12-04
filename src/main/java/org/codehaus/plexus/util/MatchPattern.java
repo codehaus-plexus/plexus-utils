@@ -18,6 +18,7 @@ package org.codehaus.plexus.util;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.StringTokenizer;
 
@@ -29,8 +30,6 @@ import java.util.StringTokenizer;
  * @author Kristian Rosenvold
  */
 public final class MatchPattern {
-    private final String original;
-
     private final String source;
 
     private final String regexPattern;
@@ -42,7 +41,6 @@ public final class MatchPattern {
     private final char[][] tokenizedChar;
 
     private MatchPattern(String source, String separator) {
-        this.original = source;
         regexPattern = SelectorUtils.isRegexPrefixedPattern(source)
                 ? source.substring(
                         SelectorUtils.REGEX_HANDLER_PREFIX.length(),
@@ -147,12 +145,16 @@ public final class MatchPattern {
     }
 
     /**
-     * Returns the pattern as it was supplied, including any {@code %ant[...]} or {@code %regex[...]} wrapper.
+     * Describes the pattern as it was parsed: {@code %regex[...]} with the regular expression for a regex
+     * pattern, otherwise the list of path segments the pattern was split into, such as {@code [some, ABC*]}.
+     * A pattern written with a different separator than the one it was created with shows up as one segment.
      *
-     * @return the pattern as supplied
+     * @return the parsed form of the pattern
      */
     @Override
     public String toString() {
-        return original;
+        return regexPattern == null
+                ? Arrays.toString(tokenized)
+                : SelectorUtils.REGEX_HANDLER_PREFIX + regexPattern + SelectorUtils.PATTERN_HANDLER_SUFFIX;
     }
 }
