@@ -564,23 +564,32 @@ public class FileUtils extends BaseFileUtils {
     }
 
     /**
-     * Simple way to make a directory
+     * Simple way to make a directory.
      *
      * @param dir the directory to create
-     * @throws IllegalArgumentException if the dir contains illegal Windows characters under Windows OS.
+     * @throws IllegalArgumentException if the dir contains illegal Windows characters under Windows OS or the dir already exists as a file.
      * @see #INVALID_CHARACTERS_FOR_WINDOWS_FILE_NAME
      */
     public static void mkdir(String dir) {
-        File file = new File(dir);
+        Path file = Paths.get(dir);
 
-        if (Os.isFamily(Os.FAMILY_WINDOWS) && !isValidWindowsFileName(file)) {
-            throw new IllegalArgumentException("The file (" + dir
+        if (Os.isFamily(Os.FAMILY_WINDOWS) && !isValidWindowsFileName(file.toFile())) {
+            throw new IllegalArgumentException("The directory (" + dir
                     + ") cannot contain any of the following characters: \n"
                     + StringUtils.join(INVALID_CHARACTERS_FOR_WINDOWS_FILE_NAME, " "));
         }
 
-        if (!file.exists()) {
-            file.mkdirs();
+        if (Files.exists(file)) {
+            if (!Files.isDirectory(file)) {
+                throw new IllegalArgumentException(
+                        "Could not create directory " + dir + " because a file with the same name already exists");
+            }
+        } else {
+            try {
+                Files.createDirectories(file);
+            } catch (IOException e) {
+                throw new RuntimeException("Could not create directory " + dir, e);
+            }
         }
     }
 
