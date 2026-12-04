@@ -93,10 +93,11 @@ class MatchPatternTest {
     }
 
     @Test
-    void toStringReturnsPatternAsSupplied() {
-        assertEquals("ABC*", MatchPattern.fromString("ABC*").toString());
+    void toStringShowsParsedPattern() {
+        assertEquals("[ABC*]", MatchPattern.fromString("ABC*").toString());
         assertEquals(
-                "%ant[some/ABC*]", MatchPattern.fromString("%ant[some/ABC*]").toString());
+                "[some, ABC*]", MatchPattern.fromString("%ant[some/ABC*]", "/").toString());
+        assertEquals("[some/ABC*]", MatchPattern.fromString("some/ABC*", ";").toString());
         assertEquals(
                 "%regex[[ABC].*]", MatchPattern.fromString("%regex[[ABC].*]").toString());
     }

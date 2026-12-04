@@ -77,13 +77,13 @@ class MatchPatternsTest {
         MatchPatterns patterns = MatchPatterns.from("ABC**", "%ant[some/ABC*]", "%regex[[ABC].*]");
         List<MatchPattern> actual = patterns.getPatterns();
         assertEquals(3, actual.size());
-        assertEquals("%ant[some/ABC*]", actual.get(1).toString());
+        assertEquals("some/ABC*", actual.get(1).getSource());
         assertThrows(UnsupportedOperationException.class, () -> actual.add(MatchPattern.fromString("x")));
     }
 
     @Test
-    void toStringListsPatternsAsSupplied() {
-        MatchPatterns patterns = MatchPatterns.from("ABC**", "%ant[some/ABC*]", "%regex[[ABC].*]");
-        assertEquals("[ABC**, %ant[some/ABC*], %regex[[ABC].*]]", patterns.toString());
+    void toStringListsParsedPatterns() {
+        MatchPatterns patterns = MatchPatterns.withSeparator("/", "ABC**", "%ant[some/ABC*]", "%regex[[ABC].*]");
+        assertEquals("[[ABC**], [some, ABC*], %regex[[ABC].*]]", patterns.toString());
     }
 }
