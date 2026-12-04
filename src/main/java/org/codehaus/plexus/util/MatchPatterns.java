@@ -127,9 +127,9 @@ public final class MatchPatterns {
     }
 
     /**
-     * Returns the patterns as they were supplied, in list form.
+     * Lists the patterns in their parsed form, as described by {@link MatchPattern#toString()}.
      *
-     * @return the patterns as supplied
+     * @return the parsed patterns, in list form
      */
     @Override
     public String toString() {
