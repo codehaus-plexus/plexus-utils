@@ -67,6 +67,17 @@ public final class MatchPattern {
         return regexPattern == null ? source : regexPattern;
     }
 
+    /**
+     * <p>Checks whether a path matches this pattern.</p>
+     *
+     * <p>For an Ant pattern, the pattern and the path must agree on a leading separator: {@code **}{@code /*.txt}
+     * does not match {@code /a.txt}. {@link #matchPath(String, char[][], boolean)} and
+     * {@link MatchPatterns#matches(String, boolean)} ignore a leading separator.</p>
+     *
+     * @param str the path to match
+     * @param isCaseSensitive whether Ant pattern segments are compared case sensitively
+     * @return {@code true} if the path matches this pattern
+     */
     public boolean matchPath(String str, boolean isCaseSensitive) {
         if (regexPattern != null) {
             return str.matches(regexPattern);
@@ -75,7 +86,22 @@ public final class MatchPattern {
         }
     }
 
-    boolean matchPath(String str, char[][] strDirs, boolean isCaseSensitive) {
+    /**
+     * <p>Checks whether a path that is already split into segments matches this pattern. This gives the same
+     * result as {@link MatchPatterns#matches(String, char[][], boolean)} for a set that holds only this
+     * pattern.</p>
+     *
+     * <p>For an Ant pattern only {@code strDirs} is compared, so a leading separator in the pattern or in the
+     * path is ignored: {@code **}{@code /*.txt} matches both {@code a.txt} and {@code /a.txt}. For a regex
+     * pattern only {@code str} is used.</p>
+     *
+     * @param str the path to match
+     * @param strDirs the segments of {@code str}, as returned by {@link #tokenizePathToCharArray(String, String)}
+     * @param isCaseSensitive whether Ant pattern segments are compared case sensitively
+     * @return {@code true} if the path matches this pattern
+     * @since 4.3.1
+     */
+    public boolean matchPath(String str, char[][] strDirs, boolean isCaseSensitive) {
         if (regexPattern != null) {
             return str.matches(regexPattern);
         } else {
@@ -117,7 +143,17 @@ public final class MatchPattern {
         return ret.toArray(new String[0]);
     }
 
-    static char[][] tokenizePathToCharArray(String path, String separator) {
+    /**
+     * Splits a path into segments for {@link #matchPath(String, char[][], boolean)} and
+     * {@link MatchPatterns#matches(String, char[][], boolean)}. Empty segments are dropped, so a leading,
+     * trailing or repeated separator does not produce a segment.
+     *
+     * @param path the path to split
+     * @param separator the separator characters, as for {@link #tokenizePathToString(String, String)}
+     * @return the segments of the path
+     * @since 4.3.1
+     */
+    public static char[][] tokenizePathToCharArray(String path, String separator) {
         String[] tokenizedName = tokenizePathToString(path, separator);
         char[][] tokenizedNameChar = new char[tokenizedName.length][];
         for (int i = 0; i < tokenizedName.length; i++) {
