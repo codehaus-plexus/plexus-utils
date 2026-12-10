@@ -101,4 +101,40 @@ class MatchPatternTest {
         assertEquals(
                 "%regex[[ABC].*]", MatchPattern.fromString("%regex[[ABC].*]").toString());
     }
+
+    @Test
+    void tokenizedMatchPathIgnoresLeadingSeparator() {
+        MatchPattern relative = MatchPattern.fromString("**/*Name", "/");
+        assertTrue(relative.matchPath("/testName", MatchPattern.tokenizePathToCharArray("/testName", "/"), true));
+        assertFalse(relative.matchPath("/testName", true));
+
+        MatchPattern absolute = MatchPattern.fromString("/abs/**", "/");
+        assertTrue(absolute.matchPath("abs/x", MatchPattern.tokenizePathToCharArray("abs/x", "/"), true));
+        assertFalse(absolute.matchPath("abs/x", true));
+    }
+
+    @Test
+    void tokenizedMatchPathAgreesWithMatchPatterns() {
+        MatchPatterns patterns = MatchPatterns.withSeparator("/", "**/*Name", "%regex[.*\\.java]");
+        for (String name : new String[] {"testName", "/testName", "/a/b/C.java", "a/other.txt"}) {
+            char[][] tokens = MatchPattern.tokenizePathToCharArray(name, "/");
+            boolean any = false;
+            for (MatchPattern pattern : patterns.getPatterns()) {
+                any |= pattern.matchPath(name, tokens, true);
+            }
+            assertEquals(patterns.matches(name, true), any, name);
+        }
+    }
+
+    @Test
+    void tokenizePathToCharArray() {
+        for (String path : new String[] {"hello/world", "/hello/world", "/hello/world/", "hello//world"}) {
+            String[] expected = MatchPattern.tokenizePathToString(path, "/");
+            char[][] actual = MatchPattern.tokenizePathToCharArray(path, "/");
+            assertEquals(expected.length, actual.length, path);
+            for (int i = 0; i < expected.length; i++) {
+                assertEquals(expected[i], new String(actual[i]), path);
+            }
+        }
+    }
 }
