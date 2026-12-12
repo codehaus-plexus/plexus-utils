@@ -1099,7 +1099,7 @@ public class FileUtils extends BaseFileUtils {
             pth = pth.substring(index);
         }
 
-        return new StringBuffer(lookup).append("/").append(pth).toString();
+        return new StringBuilder(lookup).append("/").append(pth).toString();
     }
 
     /**
