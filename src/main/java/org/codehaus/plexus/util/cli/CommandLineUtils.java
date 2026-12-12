@@ -17,11 +17,12 @@ package org.codehaus.plexus.util.cli;
  */
 
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.StringTokenizer;
-import java.util.Vector;
 
 import org.codehaus.plexus.util.Os;
 import org.codehaus.plexus.util.StringUtils;
@@ -373,7 +374,7 @@ public abstract class CommandLineUtils {
         final int inDoubleQuote = 2;
         int state = normal;
         StringTokenizer tok = new StringTokenizer(toProcess, "\"\' \t\n\r", true);
-        Vector<String> v = new Vector<>();
+        List<String> v = new ArrayList<>();
         StringBuilder current = new StringBuilder();
 
         while (tok.hasMoreTokens()) {
@@ -403,7 +404,7 @@ public abstract class CommandLineUtils {
                             || "\n".equals(nextTok)
                             || "\r".equals(nextTok)) {
                         if (current.length() != 0) {
-                            v.addElement(current.toString());
+                            v.add(current.toString());
                             current.setLength(0);
                         }
                     } else {
@@ -414,7 +415,7 @@ public abstract class CommandLineUtils {
         }
 
         if (current.length() != 0) {
-            v.addElement(current.toString());
+            v.add(current.toString());
         }
 
         if ((state == inQuote) || (state == inDoubleQuote)) {
@@ -422,7 +423,7 @@ public abstract class CommandLineUtils {
         }
 
         String[] args = new String[v.size()];
-        v.copyInto(args);
+        v.toArray(args);
         return args;
     }
 
