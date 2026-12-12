@@ -24,6 +24,7 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Reader;
 import java.io.Writer;
+import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -101,14 +102,15 @@ public final class FileUtilsTest extends FileBasedTestCase {
     @Test
     void toFile() throws Exception {
         URL url = getClass().getResource("/test.txt");
-        url = new URL(url.toString() + "/name%20%23%2520%3F%7B%7D%5B%5D%3C%3E.txt");
+        url = URI.create(url.toString() + "/name%20%23%2520%3F%7B%7D%5B%5D%3C%3E.txt")
+                .toURL();
         File file = FileUtils.toFile(url);
         assertEquals("name #%20?{}[]<>.txt", file.getName());
     }
 
     @Test
     void toFileBadProtocol() throws Exception {
-        URL url = new URL("http://maven.apache.org/");
+        URL url = URI.create("http://maven.apache.org/").toURL();
         assertNull(FileUtils.toFile(url));
     }
 
