@@ -23,6 +23,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.StringReader;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -49,7 +50,7 @@ class MXParserTest {
     @Test
     void commentSurrogatePairAtBufferBoundary() throws Exception {
         MXParser parser = new MXParser();
-        java.lang.reflect.Field pcField = MXParser.class.getDeclaredField("pc");
+        Field pcField = MXParser.class.getDeclaredField("pc");
         pcField.setAccessible(true);
         int pcLength = ((char[]) pcField.get(parser)).length;
 
