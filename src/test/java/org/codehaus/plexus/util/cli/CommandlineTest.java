@@ -360,7 +360,7 @@ class CommandlineTest {
         }
 
         String javaBinStr = java.getAbsolutePath();
-        if (Os.isFamily(Os.FAMILY_WINDOWS) && javaBinStr.contains(" ")) {
+        if (javaBinStr.contains(" ")) {
             javaBinStr = "\"" + javaBinStr + "\"";
         }
 
