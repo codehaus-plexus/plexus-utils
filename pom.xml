@@ -41,7 +41,7 @@ limitations under the License.
   </scm>
   <issueManagement>
     <system>github</system>
-    <url>http://github.com/codehaus-plexus/plexus-utils/issues</url>
+    <url>https://github.com/codehaus-plexus/plexus-utils/issues</url>
   </issueManagement>
   <distributionManagement>
     <site>
