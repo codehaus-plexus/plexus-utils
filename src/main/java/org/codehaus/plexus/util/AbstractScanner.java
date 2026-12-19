@@ -242,7 +242,7 @@ public abstract class AbstractScanner implements Scanner {
      * <p>Absolute patterns below the base directory are treated as relative to it; absolute patterns outside of the
      * base directory are ignored. Dot segments in the base directory and in the literal prefix of an absolute pattern
      * are normalized without resolving symbolic links. Regex- and ant-prefixed patterns are unchanged.
-     * Support for absolute patterns has been added in 4.3.0.</p>
+     * Support for absolute patterns has been added in 4.3.1.</p>
      *
      * @param includes A list of include patterns. May be <code>null</code>, indicating that all files should be
      *            included. If a non-<code>null</code> list is given, all elements must be non-<code>null</code>.
@@ -271,7 +271,7 @@ public abstract class AbstractScanner implements Scanner {
      * <p>Absolute patterns below the base directory are treated as relative to it; absolute patterns outside of the
      * base directory are ignored. Dot segments in the base directory and in the literal prefix of an absolute pattern
      * are normalized without resolving symbolic links. Regex- and ant-prefixed patterns are unchanged.
-     * Support for absolute patterns has been added in 4.3.0.</p>
+     * Support for absolute patterns has been added in 4.3.1.</p>
      *
      * @param excludes A list of exclude patterns. May be <code>null</code>, indicating that no files should be
      *            excluded. If a non-<code>null</code> list is given, all elements must be non-<code>null</code>.
