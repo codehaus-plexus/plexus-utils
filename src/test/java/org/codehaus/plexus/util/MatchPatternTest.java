@@ -16,11 +16,14 @@ package org.codehaus.plexus.util;
  * limitations under the License.
  */
 
+import java.util.regex.PatternSyntaxException;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -45,6 +48,14 @@ class MatchPatternTest {
     void matchPath() {
         MatchPattern mp = MatchPattern.fromString("ABC*");
         assertTrue(mp.matchPath("ABCD", true));
+    }
+
+    @Test
+    void invalidRegexFailsOnEveryMatch() {
+        MatchPattern mp = MatchPattern.fromString("%regex[(]");
+
+        assertThrows(PatternSyntaxException.class, () -> mp.matchPath("a", true));
+        assertThrows(PatternSyntaxException.class, () -> mp.matchPath("a", true));
     }
 
     /**

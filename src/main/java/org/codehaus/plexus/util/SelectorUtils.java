@@ -58,6 +58,9 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.StringTokenizer;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.regex.Pattern;
 
 /**
  * <p>This is a utility class used by selectors and DirectoryScanner. The functionality more properly belongs just to
@@ -73,6 +76,10 @@ import java.util.StringTokenizer;
  * @since 1.5
  */
 public final class SelectorUtils {
+
+    private static final int MAX_COMPILED_REGEXES = 100;
+
+    private static final ConcurrentMap<String, Pattern> COMPILED_REGEXES = new ConcurrentHashMap<>();
 
     public static final String PATTERN_HANDLER_PREFIX = "[";
 
@@ -230,12 +237,27 @@ public final class SelectorUtils {
         return matchPath(pattern, str, File.separator, isCaseSensitive);
     }
 
+    /**
+     * Callers match many paths against the same few patterns. Bounded, because the class can outlive a build.
+     */
+    private static Pattern compileRegex(String regex) {
+        Pattern pattern = COMPILED_REGEXES.get(regex);
+        if (pattern == null) {
+            pattern = Pattern.compile(regex);
+            if (COMPILED_REGEXES.size() >= MAX_COMPILED_REGEXES) {
+                COMPILED_REGEXES.clear();
+            }
+            COMPILED_REGEXES.put(regex, pattern);
+        }
+        return pattern;
+    }
+
     public static boolean matchPath(String pattern, String str, String separator, boolean isCaseSensitive) {
         if (isRegexPrefixedPattern(pattern)) {
             String localPattern = pattern.substring(
                     REGEX_HANDLER_PREFIX.length(), pattern.length() - PATTERN_HANDLER_SUFFIX.length());
 
-            return str.matches(localPattern);
+            return compileRegex(localPattern).matcher(str).matches();
         } else {
             String localPattern = isAntPrefixedPattern(pattern)
                     ? pattern.substring(ANT_HANDLER_PREFIX.length(), pattern.length() - PATTERN_HANDLER_SUFFIX.length())
