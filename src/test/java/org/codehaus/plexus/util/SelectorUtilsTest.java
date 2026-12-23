@@ -17,11 +17,13 @@ package org.codehaus.plexus.util;
  */
 
 import java.io.File;
+import java.util.regex.PatternSyntaxException;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -134,5 +136,15 @@ class SelectorUtilsTest {
         assertTrue(SelectorUtils.matchPath("D:\\com\\test\\**", "D:\\com\\test\\test\\hallo"));
 
         assertTrue(SelectorUtils.matchPath("D:\\com\\test\\**", "D:/com/test/test/hallo"));
+    }
+
+    @Test
+    void matchPathWithRegex() {
+        for (int i = 0; i < 250; i++) {
+            assertTrue(SelectorUtils.matchPath("%regex[a" + i + ".*]", "a" + i + "/b", true));
+            assertFalse(SelectorUtils.matchPath("%regex[a" + i + ".*]", "b", true));
+        }
+        assertThrows(PatternSyntaxException.class, () -> SelectorUtils.matchPath("%regex[(]", "a", true));
+        assertThrows(PatternSyntaxException.class, () -> SelectorUtils.matchPath("%regex[(]", "a", true));
     }
 }
