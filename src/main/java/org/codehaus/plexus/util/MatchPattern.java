@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.StringTokenizer;
+import java.util.regex.Pattern;
 
 /**
  * <p>Describes a match target for SelectorUtils.</p>
@@ -33,6 +34,9 @@ public final class MatchPattern {
     private final String source;
 
     private final String regexPattern;
+
+    // Compiled on first use, so that an invalid expression is still reported when a path is matched
+    private volatile Pattern compiledRegex;
 
     private final String separator;
 
@@ -70,7 +74,7 @@ public final class MatchPattern {
 
     public boolean matchPath(String str, boolean isCaseSensitive) {
         if (regexPattern != null) {
-            return str.matches(regexPattern);
+            return matchRegex(str);
         } else {
             return SelectorUtils.matchAntPathPattern(this, str, separator, isCaseSensitive);
         }
@@ -78,10 +82,19 @@ public final class MatchPattern {
 
     boolean matchPath(String str, char[][] strDirs, boolean isCaseSensitive) {
         if (regexPattern != null) {
-            return str.matches(regexPattern);
+            return matchRegex(str);
         } else {
             return SelectorUtils.matchAntPathPattern(getTokenizedPathChars(), strDirs, isCaseSensitive);
         }
+    }
+
+    private boolean matchRegex(String str) {
+        Pattern pattern = compiledRegex;
+        if (pattern == null) {
+            pattern = Pattern.compile(regexPattern);
+            compiledRegex = pattern;
+        }
+        return pattern.matcher(str).matches();
     }
 
     public boolean matchPatternStart(String str, boolean isCaseSensitive) {
