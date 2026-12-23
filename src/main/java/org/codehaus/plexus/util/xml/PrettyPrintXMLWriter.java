@@ -234,6 +234,10 @@ public class PrettyPrintXMLWriter implements XMLWriter {
     private static String escapeXmlAttribute(String text) {
         text = escapeXmlText(text);
 
+        if (!containsControlCharacter(text)) {
+            return text;
+        }
+
         // Windows
         Matcher crlfmatcher = crlf.matcher(text);
         if (text.contains(crlf_str)) {
@@ -250,8 +254,21 @@ public class PrettyPrintXMLWriter implements XMLWriter {
         return b.toString();
     }
 
+    private static boolean containsControlCharacter(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) < ' ') {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String escapeXmlText(String text) {
         text = escapeXml(text);
+
+        if (!containsControlCharacter(text)) {
+            return text;
+        }
 
         Matcher matcher = illegalC0Characters.matcher(text);
         StringBuffer b = new StringBuffer();
