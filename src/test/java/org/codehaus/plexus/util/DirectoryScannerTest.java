@@ -22,6 +22,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,7 +32,9 @@ import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -114,6 +117,29 @@ class DirectoryScannerTest extends FileBasedTestCase {
         ds.setExcludes(new String[] {basedir.getAbsolutePath() + File.separator + "foo" + File.separator, outside});
         ds.scan();
         assertEquals(0, ds.getIncludedFiles().length);
+    }
+
+    @Test
+    void leadingSeparatorOutsideOfBasedirIsRelativeToBasedir(@TempDir Path basedir) throws Exception {
+        Files.createDirectories(basedir.resolve("foo/bar"));
+        Files.createFile(basedir.resolve("foo/bar/munchy.txt"));
+        Files.createFile(basedir.resolve("secret.txt"));
+        String munchy = "foo" + File.separator + "bar" + File.separator + "munchy.txt";
+
+        assertArrayEquals(new String[] {munchy}, scan(basedir, "/foo/**", null));
+        assertArrayEquals(new String[] {"secret.txt"}, scan(basedir, "**", "/foo/**"));
+        assertArrayEquals(new String[] {munchy}, scan(basedir, "**", "/secret.txt"));
+        assertArrayEquals(new String[] {munchy}, scan(basedir, basedir.toAbsolutePath() + "/foo/**", null));
+        assertArrayEquals(new String[] {"secret.txt"}, scan(basedir, "**", basedir.toAbsolutePath() + "/foo/**"));
+    }
+
+    private static String[] scan(Path basedir, String include, String exclude) {
+        DirectoryScanner ds = new DirectoryScanner();
+        ds.setBasedir(basedir.toFile());
+        ds.setIncludes(new String[] {include});
+        ds.setExcludes(exclude == null ? null : new String[] {exclude});
+        ds.scan();
+        return ds.getIncludedFiles();
     }
 
     @Test
