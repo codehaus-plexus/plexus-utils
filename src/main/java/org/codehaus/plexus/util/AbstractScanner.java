@@ -17,6 +17,7 @@ package org.codehaus.plexus.util;
  */
 
 import java.io.File;
+import java.nio.file.InvalidPathException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -239,8 +240,9 @@ public abstract class AbstractScanner implements Scanner {
      *
      * <p>When a pattern ends with a '/' or '\', "**" is appended.</p>
      *
-     * <p>Absolute patterns below the base directory are treated as relative to it; absolute patterns outside of the
-     * base directory are ignored. Dot segments in the base directory and in the literal prefix of an absolute pattern
+     * <p>Absolute patterns below the base directory are treated as relative to it. Any other pattern with a leading
+     * separator is matched relative to the base directory, so <code>/foo/**</code> is the same as <code>foo/**</code>.
+     * Dot segments in the base directory and in the literal prefix of an absolute pattern
      * are normalized without resolving symbolic links. Regex- and ant-prefixed patterns are unchanged.
      * Support for absolute patterns has been added in 4.3.1.</p>
      *
@@ -268,8 +270,9 @@ public abstract class AbstractScanner implements Scanner {
      *
      * <p>When a pattern ends with a '/' or '\', "**" is appended.</p>
      *
-     * <p>Absolute patterns below the base directory are treated as relative to it; absolute patterns outside of the
-     * base directory are ignored. Dot segments in the base directory and in the literal prefix of an absolute pattern
+     * <p>Absolute patterns below the base directory are treated as relative to it. Any other pattern with a leading
+     * separator is matched relative to the base directory, so <code>/foo/**</code> is the same as <code>foo/**</code>.
+     * Dot segments in the base directory and in the literal prefix of an absolute pattern
      * are normalized without resolving symbolic links. Regex- and ant-prefixed patterns are unchanged.
      * Support for absolute patterns has been added in 4.3.1.</p>
      *
@@ -400,8 +403,9 @@ public abstract class AbstractScanner implements Scanner {
     }
 
     /**
-     * Converts absolute patterns below the base directory to relative ones and drops absolute patterns which are
-     * not below the base directory. Relative and regex/ant-prefixed patterns are kept as is.
+     * Converts absolute patterns below the base directory to relative ones. All other patterns are kept as is: a
+     * leading separator has always been ignored when matching, so dropping them would disable excludes like
+     * <code>/foo/**</code>.
      */
     private String[] relativizePatterns(String[] patterns) {
         File basedir = getBasedir();
@@ -423,13 +427,24 @@ public abstract class AbstractScanner implements Scanner {
                 if (normalized.length() > root.length()
                         && normalized.regionMatches(!isCaseSensitive, 0, root, 0, root.length())) {
                     result.add(normalized.substring(root.length()));
+                } else {
+                    result.add(pattern);
                 }
             }
         }
         return result.toArray(new String[0]);
     }
 
-    private String normalizeAbsolutePattern(String pattern) {
+    private static String normalizeAbsolutePattern(String pattern) {
+        try {
+            return normalizeLiteralPrefix(pattern);
+        } catch (InvalidPathException e) {
+            // not a path on this platform, but still a valid pattern
+            return pattern;
+        }
+    }
+
+    private static String normalizeLiteralPrefix(String pattern) {
         int wildcard = pattern.length();
         int star = pattern.indexOf('*');
         int question = pattern.indexOf('?');
