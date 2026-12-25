@@ -59,6 +59,8 @@ package org.codehaus.plexus.util.cli;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
@@ -527,9 +529,18 @@ public class Commandline implements Cloneable {
     private static final Predicate<String> WINDOWS_IS_FILE = new Predicate<String>() {
         @Override
         public boolean test(String path) {
-            return new File(path).isFile();
+            return isFileOrUnreadableLink(new File(path));
         }
     };
+
+    /**
+     * An app execution alias, such as the <code>python.exe</code> of the Microsoft Store, is a link that Windows can
+     * start but Java cannot follow, so {@link File#isFile()} denies it. Skipping it would start another program than
+     * <code>cmd.exe</code> does.
+     */
+    static boolean isFileOrUnreadableLink(File file) {
+        return file.isFile() || !file.exists() && Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS);
+    }
 
     /**
      * The Windows branch of {@link #getCommandline()}, with everything it reads from the platform passed in.
@@ -688,7 +699,6 @@ public class Commandline implements Cloneable {
     @Override
     public Object clone() {
         Commandline c = new Commandline((Shell) shell.clone());
-        c.shellChosenByCaller = shellChosenByCaller;
         c.executable = executable;
         c.workingDir = workingDir;
         c.addArguments(getArguments());

@@ -43,7 +43,7 @@ Take the version from [plexus-xml on Central](https://central.sonatype.com/artif
 
 ## Upgrading to 4.4 on Windows
 
-`Commandline` starts an executable that resolves to an `.exe` or `.com` file directly instead of through `cmd.exe /X /D /C`. `cmd.exe` no longer interprets the arguments of such a program: `&`, `|`, `<`, `>`, `^` and `%NAME%` reach it as they are. Scripts (`.bat`, `.cmd`), `cmd.exe` builtins and names that cannot be resolved still go through `cmd.exe`.
+`Commandline` starts an executable that resolves to an `.exe` or `.com` file directly instead of through `cmd.exe /X /D /C`. `cmd.exe` no longer interprets the arguments of such a program: `&`, `|`, `<`, `>`, `^` and `%NAME%` reach it as they are. An empty argument is passed on instead of being dropped, and a trailing backslash in a quoted argument is escaped. Scripts (`.bat`, `.cmd`), `cmd.exe` builtins and names that cannot be resolved still go through `cmd.exe`. `getCommandline()` returns the command line that is started, so it no longer always begins with `cmd.exe`; `toString()` is unchanged.
 
 To restore the wrapper, call `setShell(new CmdShell())` on the `Commandline`, or set the system property `-Dorg.codehaus.plexus.util.cli.windowsDirectExecution=false`.
 
