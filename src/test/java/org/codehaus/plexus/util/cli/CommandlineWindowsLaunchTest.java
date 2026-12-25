@@ -52,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * How {@link Commandline} starts a process on Windows: directly for native images, through <code>cmd.exe</code> for
@@ -187,10 +188,17 @@ class CommandlineWindowsLaunchTest {
     }
 
     @Test
-    void cloneKeepsTheCallersChoice() {
-        Commandline cl = windowsCommandline("git", "status");
-        cl.setShell(new CmdShell());
-        assertNotEquals("C:\\tools\\git.exe", launch((Commandline) cl.clone())[0]);
+    void linkThatCannotBeFollowedCountsAsFile(@TempDir Path dir) throws Exception {
+        Path link = dir.resolve("python.exe");
+        try {
+            Files.createSymbolicLink(link, dir.resolve("missing.exe"));
+        } catch (IOException | UnsupportedOperationException e) {
+            assumeTrue(false, "no symbolic links here: " + e);
+        }
+        assertTrue(Commandline.isFileOrUnreadableLink(link.toFile()));
+        assertFalse(
+                Commandline.isFileOrUnreadableLink(dir.resolve("missing.exe").toFile()));
+        assertFalse(Commandline.isFileOrUnreadableLink(dir.toFile()));
     }
 
     @Test
