@@ -100,15 +100,11 @@ import org.codehaus.plexus.util.cli.shell.Shell;
 public class Commandline implements Cloneable {
     /**
      * System property that controls how a command line with the default shell is started on Windows. With
-     * <code>false</code>, every command is wrapped in <code>cmd.exe /X /D /C "..."</code>, as in plexus-utils 3.1.0 to
-     * 4.2.x. With any other value or none, an executable that resolves to an <code>.exe</code> or <code>.com</code>
-     * file is started directly. The property is read each time a command line is built.
-     *
-     * @see #getCommandline()
-     * @since 4.3.0
+     * <code>false</code>, every command is wrapped in <code>cmd.exe /X /D /C "..."</code>. With any other value or
+     * none, an executable that resolves to an <code>.exe</code> or <code>.com</code> file is started directly. The
+     * property is read each time a command line is built.
      */
-    public static final String WINDOWS_DIRECT_EXECUTION_PROPERTY =
-            "org.codehaus.plexus.util.cli.windowsDirectExecution";
+    static final String WINDOWS_DIRECT_EXECUTION_PROPERTY = "org.codehaus.plexus.util.cli.windowsDirectExecution";
 
     /**
      * @deprecated Use {@link org.codehaus.plexus.util.Os} class instead.
@@ -500,8 +496,13 @@ public class Commandline implements Cloneable {
      * is {@link #getShellCommandline()}: for <code>.bat</code> and <code>.cmd</code> scripts, for commands built into
      * <code>cmd.exe</code>, for names that cannot be resolved, when a shell was set with {@link #setShell(Shell)} or
      * a constructor, when the detected shell was reconfigured through {@link #getShell()}, and when the system
-     * property {@link #WINDOWS_DIRECT_EXECUTION_PROPERTY} is <code>false</code>. {@link #execute()} also falls back
-     * to the shell form when the direct start fails.
+     * property <code>org.codehaus.plexus.util.cli.windowsDirectExecution</code> is <code>false</code>.
+     * {@link #execute()} also falls back to the shell form when the direct start fails.
+     * </p>
+     * <p>
+     * <code>cmd.exe</code> does not accept a UNC path as current directory and runs in the Windows directory instead.
+     * A directly started executable does run in the UNC working directory, but a name without a directory is not
+     * looked up there.
      * </p>
      * <p>
      * An argument for a directly started executable is not interpreted by <code>cmd.exe</code>:
@@ -576,12 +577,13 @@ public class Commandline implements Cloneable {
             // set on the shell behind our back: the shell form is the only one that honours it
             return false;
         }
+        // same shell invocation and same quoting of a plain argument as an untouched shell
         CmdShell pristine = new CmdShell();
-        return pristine.getShellCommand().equals(shell.getShellCommand())
-                && pristine.getShellArgsList().equals(shell.getShellArgsList())
-                && shell.isQuotedArgumentsEnabled()
+        pristine.setExecutable(shell.getOriginalExecutable());
+        String[] probe = {"a"};
+        return shell.isQuotedArgumentsEnabled()
                 && shell.isQuotedExecutableEnabled()
-                && !shell.isUnconditionalQuoting();
+                && pristine.getShellCommandLine(probe).equals(shell.getShellCommandLine(probe));
     }
 
     private static boolean sameExecutable(String literal, String inShell) {
@@ -753,7 +755,8 @@ public class Commandline implements Cloneable {
     /**
      * Executes the command line that {@link #getCommandline()} returns. On Windows, if starting a command directly
      * fails with an {@link IOException} (for example a missing file, a permission problem, an image that needs
-     * elevation or is not a valid one), the command is started once more through the shell.
+     * elevation or is not a valid one), the command is started once more through the shell. If that fails as well,
+     * the failure of the direct start is added to the exception as a suppressed exception.
      * @return the Process
      * @throws CommandLineException if error
      */
@@ -781,22 +784,35 @@ public class Commandline implements Cloneable {
             }
 
             String[] commandline = getCommandline();
-            try {
-                process = Runtime.getRuntime().exec(commandline, environment, workingDir);
-            } catch (IOException e) {
-                String[] shellCommandline = Os.isFamily(Os.FAMILY_WINDOWS) ? getShellCommandline() : commandline;
-                if (Arrays.equals(commandline, shellCommandline)) {
-                    throw e;
-                }
-                // No process was created. Whatever stopped the direct start (an image that needs elevation or is
-                // not a valid one, an argument the JDK refuses), cmd.exe gets to deal with it as it did before.
-                process = Runtime.getRuntime().exec(shellCommandline, environment, workingDir);
-            }
+            String[] shellCommandline = Os.isFamily(Os.FAMILY_WINDOWS) ? getShellCommandline() : commandline;
+            process = start(commandline, shellCommandline, environment, workingDir);
         } catch (IOException ex) {
             throw new CommandLineException("Error while executing process.", ex);
         }
 
         return process;
+    }
+
+    /**
+     * Starts the command line, and the shell form of it if that one differs and the first start fails.
+     */
+    static Process start(String[] commandline, String[] shellCommandline, String[] environment, File workingDir)
+            throws IOException {
+        try {
+            return Runtime.getRuntime().exec(commandline, environment, workingDir);
+        } catch (IOException e) {
+            if (Arrays.equals(commandline, shellCommandline)) {
+                throw e;
+            }
+            // No process was created. Whatever stopped the direct start (an image that needs elevation or is not a
+            // valid one, an argument the JDK refuses), cmd.exe gets to deal with it as it did before.
+            try {
+                return Runtime.getRuntime().exec(shellCommandline, environment, workingDir);
+            } catch (IOException shellFailure) {
+                shellFailure.addSuppressed(e);
+                throw shellFailure;
+            }
+        }
     }
 
     /**

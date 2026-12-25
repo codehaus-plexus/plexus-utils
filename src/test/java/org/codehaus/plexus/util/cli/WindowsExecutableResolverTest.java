@@ -223,6 +223,48 @@ class WindowsExecutableResolverTest {
         assertResolved(Kind.NATIVE, "C:\\work\\bin\\tool.exe", "tool");
     }
 
+    /**
+     * cmd.exe does not accept a UNC current directory and runs in the Windows directory instead.
+     */
+    @Test
+    void uncWorkingDirectory() {
+        String unc = "\\\\server\\share\\project";
+        env.put("Path", "C:\\tools");
+        env.put("SystemRoot", "C:\\Windows");
+        file(
+                unc + "\\tool.exe",
+                unc + "\\only.exe",
+                unc + "\\bin\\run.exe",
+                "C:\\tools\\tool.exe",
+                "C:\\tools\\where.exe",
+                "C:\\Windows\\where.exe");
+
+        // the share is not searched for a bare name, the Windows directory is
+        assertUnc(Kind.NATIVE, "C:\\tools\\tool.exe", "tool", unc);
+        assertUnc(Kind.UNRESOLVED, null, "only", unc);
+        assertUnc(Kind.NATIVE, "C:\\Windows\\where.exe", "where", unc);
+        // a directory given by the caller is relative to the working directory of the process
+        assertUnc(Kind.NATIVE, unc + "\\bin\\run.exe", "bin\\run", unc);
+        assertUnc(Kind.NATIVE, unc + "\\only.exe", unc + "\\only", unc);
+        assertUnc(Kind.NATIVE, "C:\\tools\\tool.exe", "tool", "//server/share/project");
+
+        env.put("Path", "bin;C:\\tools");
+        assertUnc(Kind.UNRESOLVED, null, "tool", unc);
+
+        env.remove("SystemRoot");
+        env.put("Path", "C:\\tools");
+        assertUnc(Kind.NATIVE, "C:\\tools\\where.exe", "where", unc);
+    }
+
+    private void assertUnc(Kind kind, String path, String executable, String workingDirectory) {
+        Resolution resolution = WindowsExecutableResolver.resolve(executable, env, workingDirectory, isFile);
+        assertEquals(kind, resolution.getKind(), executable);
+        String expected = path == null ? null : path.toLowerCase(Locale.ROOT);
+        String actual =
+                resolution.getPath() == null ? null : resolution.getPath().toLowerCase(Locale.ROOT);
+        assertEquals(expected, actual, executable);
+    }
+
     @Test
     void environmentDefaults() {
         file("C:\\work\\tool.cmd", "C:\\work\\other.vbs");

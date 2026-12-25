@@ -16,10 +16,17 @@ package org.codehaus.plexus.util.cli;
  * limitations under the License.
  */
 
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -29,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import org.codehaus.plexus.util.cli.shell.BourneShell;
@@ -42,6 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -412,6 +421,104 @@ class CommandlineWindowsLaunchTest {
     }
 
     @Test
+    void failureOfBothStartsKeepsBothCauses(@TempDir Path dir) {
+        final String[] direct = {dir.resolve("plexus-utils-direct").toString()};
+        final String[] shell = {dir.resolve("plexus-utils-shell").toString()};
+
+        IOException failure = assertThrows(IOException.class, () -> Commandline.start(direct, shell, null, null));
+
+        assertTrue(failure.getMessage().contains("plexus-utils-shell"), failure.getMessage());
+        assertEquals(1, failure.getSuppressed().length);
+        assertTrue(
+                failure.getSuppressed()[0].getMessage().contains("plexus-utils-direct"),
+                failure.getSuppressed()[0].getMessage());
+    }
+
+    /**
+     * cmd.exe stops at 8191 characters, CreateProcess at 32767.
+     */
+    @Test
+    void commandLineLongerThanCmdAllowsIsStartedDirectly() throws Exception {
+        String[] arguments = new String[100];
+        Arrays.fill(arguments, String.join("", Collections.nCopies(100, "x")));
+
+        Commandline cl = javaCommandline(ArgumentEcho.class, arguments);
+
+        String[] commandline = cl.getCommandline();
+        assertEquals(javaExe().getAbsolutePath(), commandline[0]);
+        assertTrue(String.join(" ", commandline).length() > 8191);
+        String expected = String.join(System.lineSeparator(), arguments) + System.lineSeparator();
+        assertEquals(expected, run(cl, 0));
+    }
+
+    @Test
+    void destroyEndsADirectlyStartedProcess(@TempDir Path dir) throws Exception {
+        Path lockFile = dir.resolve("lock");
+        Commandline cl = javaCommandline(LockHolder.class, lockFile.toString());
+        assertEquals(javaExe().getAbsolutePath(), cl.getCommandline()[0]);
+
+        Process process = cl.execute();
+        try {
+            BufferedReader out =
+                    new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.US_ASCII));
+            assertEquals("locked", out.readLine());
+            assertFalse(tryLock(lockFile));
+
+            process.destroy();
+
+            assertTrue(process.waitFor(30, TimeUnit.SECONDS));
+            awaitLock(lockFile);
+        } finally {
+            process.destroyForcibly();
+        }
+    }
+
+    /**
+     * The process that holds the lock is the one that is killed: no shell sits between it and the caller.
+     */
+    @Test
+    void timeoutEndsADirectlyStartedProcess(@TempDir Path dir) throws Exception {
+        Path lockFile = dir.resolve("lock");
+        Commandline cl = javaCommandline(LockHolder.class, lockFile.toString());
+        assertEquals(javaExe().getAbsolutePath(), cl.getCommandline()[0]);
+        CommandLineUtils.StringStreamConsumer out = new CommandLineUtils.StringStreamConsumer();
+
+        assertThrows(
+                CommandLineTimeOutException.class,
+                () -> CommandLineUtils.executeCommandLine(cl, out, new CommandLineUtils.StringStreamConsumer(), 10));
+
+        // the lock file only exists if the process got as far as taking the lock
+        assertTrue(Files.exists(lockFile));
+        awaitLock(lockFile);
+    }
+
+    private static Commandline javaCommandline(Class<?> main, String... arguments) throws Exception {
+        Commandline cl = new Commandline();
+        cl.setExecutable(javaExe().getAbsolutePath());
+        cl.addArguments(new String[] {"-cp", testClasses(), main.getName()});
+        cl.addArguments(arguments);
+        return cl;
+    }
+
+    private static boolean tryLock(Path file) throws IOException {
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE);
+                FileLock lock = channel.tryLock()) {
+            return lock != null;
+        }
+    }
+
+    /**
+     * The operating system releases the lock of a process that has ended, on Windows not necessarily at once.
+     */
+    private static void awaitLock(Path file) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (!tryLock(file)) {
+            assertTrue(System.nanoTime() < deadline, "the process is still running");
+            Thread.sleep(100);
+        }
+    }
+
+    @Test
     @EnabledOnOs(OS.WINDOWS)
     void callerCanStillAskForTheShell() throws Exception {
         Commandline cl = new Commandline();
@@ -429,6 +536,21 @@ class CommandlineWindowsLaunchTest {
         cl.addArguments(new String[] {"-cp", testClasses(), ArgumentEcho.class.getName(), "one&echo", "two"});
         // unquoted, cmd.exe treats & as a command separator: the behaviour direct execution removes
         assertEquals("one" + System.lineSeparator() + "two", run(cl, 0).trim());
+    }
+
+    /**
+     * Takes a lock on the file named by its argument, says so and then stays alive for a minute.
+     */
+    public static final class LockHolder {
+        public static void main(String[] args) throws Exception {
+            try (FileChannel channel =
+                            FileChannel.open(Paths.get(args[0]), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+                    FileLock lock = channel.lock()) {
+                System.out.println("locked");
+                System.out.flush();
+                Thread.sleep(60_000);
+            }
+        }
     }
 
     /**

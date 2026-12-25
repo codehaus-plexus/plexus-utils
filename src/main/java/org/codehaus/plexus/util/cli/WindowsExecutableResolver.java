@@ -39,6 +39,12 @@ import java.util.function.Predicate;
  * mistake here costs the optimisation and never the behaviour.
  * </p>
  * <p>
+ * <code>cmd.exe</code> does not accept a UNC current directory: it runs in the Windows directory instead. With such a
+ * working directory, a name without a directory is therefore looked up in <code>SystemRoot</code> and on
+ * <code>PATH</code>, never in the share, and a relative <code>PATH</code> entry ends the search. A relative name with a
+ * directory is taken relative to the share, which a directly started process can use as its working directory.
+ * </p>
+ * <p>
  * All path handling is done on strings with Windows rules, so that the logic can be tested on any platform.
  * </p>
  */
@@ -190,9 +196,13 @@ final class WindowsExecutableResolver {
             return Resolution.BUILTIN;
         }
 
+        boolean unc = cwd.startsWith("\\\\");
         List<String> directories = new ArrayList<>();
         if (getIgnoreCase(environment, "NoDefaultCurrentDirectoryInExePath") == null) {
-            directories.add(cwd);
+            String current = unc ? getIgnoreCase(environment, "SystemRoot") : cwd;
+            if (current != null) {
+                directories.add(current);
+            }
         }
         String path = getIgnoreCase(environment, "PATH");
         if (path != null) {
@@ -201,7 +211,9 @@ final class WindowsExecutableResolver {
                 if (entry.isEmpty()) {
                     continue;
                 }
-                String directory = containsAny(entry, UNSUPPORTED_CHARS) ? null : absoluteDirectory(entry, cwd);
+                boolean uninterpretable =
+                        containsAny(entry, UNSUPPORTED_CHARS) || unc && !isAbsolute(entry.replace('/', '\\'));
+                String directory = uninterpretable ? null : absoluteDirectory(entry, cwd);
                 if (directory == null) {
                     // cmd.exe may find the command here, and we cannot tell: do not look any further
                     return findFirst(directories, name, extensions, isFile, Resolution.UNRESOLVED);
