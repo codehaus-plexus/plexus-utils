@@ -1181,6 +1181,25 @@ public final class FileUtilsTest extends FileBasedTestCase {
     }
 
     @Test
+    void cleanDirectoryRejectsSymlink() throws Exception {
+        File target = new File(getTestDirectory(), "cleanDirectoryTarget");
+        assertTrue(target.mkdir());
+        File file = new File(target, "file.txt");
+        createFile(file, 1);
+        File symlink = new File(getTestDirectory(), "cleanDirectorySymlink");
+        createSymlink(symlink, target);
+        assumeTrue(Files.isSymbolicLink(symlink.toPath()), "the platform created a real symlink");
+
+        try {
+            assertThrows(IllegalArgumentException.class, () -> FileUtils.cleanDirectory(symlink));
+            assertTrue(file.exists(), "the content of the link target must be kept");
+        } finally {
+            // a leftover link would break the cleanup of the test directory
+            symlink.delete();
+        }
+    }
+
+    @Test
     void deleteDirectoryWithValidFileSymlink() throws Exception {
         File symlinkTarget = new File(getTestDirectory(), "fileSymlinkTarget");
         createFile(symlinkTarget, 1);

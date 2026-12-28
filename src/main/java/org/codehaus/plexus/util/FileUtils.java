@@ -1383,9 +1383,11 @@ public class FileUtils extends BaseFileUtils {
     }
 
     /**
-     * Clean a directory without deleting it.
+     * Clean a directory without deleting it. The directory itself must not be a symbolic link. A symbolic link inside
+     * it is removed without deleting the files it points to.
      *
      * @param directory a directory
+     * @throws IllegalArgumentException if the directory does not exist, is not a directory or is a symbolic link
      * @throws IOException if any
      */
     public static void cleanDirectory(final String directory) throws IOException {
@@ -1393,9 +1395,11 @@ public class FileUtils extends BaseFileUtils {
     }
 
     /**
-     * Clean a directory without deleting it.
+     * Clean a directory without deleting it. The directory itself must not be a symbolic link. A symbolic link inside
+     * it is removed without deleting the files it points to.
      *
      * @param directory a directory
+     * @throws IllegalArgumentException if the directory does not exist, is not a directory or is a symbolic link
      * @throws IOException if any
      */
     public static void cleanDirectory(final File directory) throws IOException {
@@ -1406,6 +1410,11 @@ public class FileUtils extends BaseFileUtils {
 
         if (!directory.isDirectory()) {
             final String message = directory + " is not a directory";
+            throw new IllegalArgumentException(message);
+        }
+
+        if (NioFiles.isSymbolicLink(directory)) {
+            final String message = directory + " is a symbolic link";
             throw new IllegalArgumentException(message);
         }
 
