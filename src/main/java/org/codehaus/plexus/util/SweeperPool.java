@@ -16,7 +16,7 @@ package org.codehaus.plexus.util;
  * limitations under the License.
  */
 
-import java.util.ArrayList;
+import java.util.ArrayDeque;
 
 /**
  * Pools a bunch of objects . Runs a sweeper periodically to keep it down to size. The objects in the pool first get
@@ -44,7 +44,7 @@ public class SweeperPool {
     private int triggerSize;
 
     /** Holds the pooled objects */
-    private ArrayList<Object> pooledObjects;
+    private final ArrayDeque<Object> pooledObjects;
 
     /** Flag indicating this pool is shuting down */
     private boolean shuttingDown;
@@ -70,7 +70,10 @@ public class SweeperPool {
         this.maxSize = saneConvert(maxSize);
         this.minSize = saneConvert(minSize);
         this.triggerSize = saneConvert(triggerSize);
-        pooledObjects = new ArrayList(intialCapacity);
+        if (intialCapacity < 0) {
+            throw new IllegalArgumentException("Illegal Capacity: " + intialCapacity);
+        }
+        pooledObjects = new ArrayDeque<>(intialCapacity);
 
         // only run a sweeper if sweep interval is positive
         if (sweepInterval > 0) {
@@ -91,7 +94,7 @@ public class SweeperPool {
         if ((pooledObjects.isEmpty()) || shuttingDown) {
             return null;
         } else {
-            Object obj = pooledObjects.remove(0);
+            Object obj = pooledObjects.removeFirst();
             objectRetrieved(obj);
 
             // used.add(obj);
@@ -109,7 +112,7 @@ public class SweeperPool {
         objectAdded(obj);
 
         if ((obj != null) && (pooledObjects.size() < maxSize) && (!shuttingDown)) {
-            pooledObjects.add(obj);
+            pooledObjects.addLast(obj);
 
             return true;
         } else if (obj != null) {
@@ -183,7 +186,7 @@ public class SweeperPool {
         if (((triggerSize > 0) && (pooledObjects.size() >= triggerSize))
                 || ((maxSize > 0) && (pooledObjects.size() >= maxSize))) {
             while (pooledObjects.size() > minSize) {
-                objectDisposed(pooledObjects.remove(0));
+                objectDisposed(pooledObjects.removeFirst());
             }
         }
     }
