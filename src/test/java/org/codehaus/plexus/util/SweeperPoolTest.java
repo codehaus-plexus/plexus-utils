@@ -16,6 +16,7 @@ package org.codehaus.plexus.util;
  * limitations under the License.
  */
 
+import java.util.Arrays;
 import java.util.Vector;
 
 import org.junit.jupiter.api.AfterEach;
@@ -84,6 +85,24 @@ class SweeperPoolTest {
         Object tmp2 = pool.get();
         assertEquals(0, pool.getSize(), "Expected pool size to be 0 after removing 2 objects");
         assertNotSame(tmp, tmp2, "Expected returned objects to be different");
+    }
+
+    @Test
+    void trimDisposesOldestEntriesFirst() {
+        pool = new TestObjectPool(4, 2, 2, 0, 4);
+        pool.put(o1);
+        pool.put(o2);
+        assertSame(o1, pool.get());
+        pool.put(o3);
+        pool.put(o4);
+        pool.put(o5);
+
+        pool.trim();
+
+        assertEquals(Arrays.asList(o2, o3), pool.testGetDisposedObjects());
+        assertSame(o4, pool.get());
+        assertSame(o5, pool.get());
+        assertNull(pool.get());
     }
 
     @Test
